@@ -4,5 +4,4 @@ version = "0.1.0"
 edition = "2021"
 
 [dev-dependencies]
-# Dependencia de los tipos que usa la macro y los ejemplos
 toli = { path = "../toli" }

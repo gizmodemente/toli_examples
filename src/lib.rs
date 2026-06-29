@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-    use toli::{ArgumentType, IATool, WrappedData, WrappedInt, tool};
+    use toli::{tool, ArgumentType, IATool};
 
     /// This is a test function.
     /// It takes a number and a text.
@@ -118,11 +117,9 @@ mod tests {
     #[test]
     fn test_macro_call_with_args() {
         let tool = TestFunctionWithArgsTool; // Updated struct name
-        let mut args = HashMap::new();
-        args.insert("num_arg".to_string(), WrappedData::Number(WrappedInt::I64(100)));
-        args.insert("text_arg".to_string(), WrappedData::Text("hello".to_string()));
-
-        let result = tool.call(args);
+        let json_args_string = "{\"num_arg\": 100, \
+        \"text_arg\": \"hello\" }".to_string();
+        let result = tool.call(json_args_string);
         assert_eq!(result, "Num: 100, Text: hello"); // Direct comparison
     }
 
@@ -140,8 +137,8 @@ mod tests {
     #[test]
     fn test_macro_call_no_args() {
         let tool = TestFunctionNoArgsTool; // Updated struct name
-        let args = HashMap::new(); // No arguments
-        let result = tool.call(args);
+        let json_args_string = "{}".to_string(); // Convert to String
+        let result = tool.call(json_args_string);
         assert_eq!(result, true); // Direct comparison
     }
 
@@ -170,13 +167,13 @@ mod tests {
         assert_eq!(string_val.description, "String val"); // Generated description
         assert!(matches!(string_val.arg_type, ArgumentType::Text));
 
-        let mut args = HashMap::new();
-        args.insert("int_val".to_string(), WrappedData::Number(WrappedInt::I64(5)));
-        args.insert("float_val".to_string(), WrappedData::Float(3.5));
-        args.insert("bool_val".to_string(), WrappedData::Boolean(true));
-        args.insert("string_val".to_string(), WrappedData::Text("test".to_string()));
-
-        let result = tool.call(args);
+        let json_args_string = "{\
+         \"int_val\": 5,\
+         \"float_val\": 3.5,\
+         \"bool_val\": true,\
+         \"string_val\": \"test\"\
+         }".to_string();
+        let result = tool.call(json_args_string);
         assert_eq!(result, 13.5); // Direct comparison
     }
 
@@ -208,12 +205,10 @@ mod tests {
     #[test]
     fn test_macro_call_various_int_types() {
         let tool = TestVariousIntTypesTool; // Updated struct name
-        let mut args = HashMap::new();
-        args.insert("small_signed".to_string(), WrappedData::Number(WrappedInt::I8(10)));
-        args.insert("medium_unsigned".to_string(), WrappedData::Number(WrappedInt::U32(200)));
-        args.insert("large_signed".to_string(), WrappedData::Number(WrappedInt::I64(3000)));
-
-        let result = tool.call(args);
+        let json_args_string = "{ \"small_signed\": 10,\
+        \"medium_unsigned\": 200,\
+        \"large_signed\": 3000 }".to_string(); // Convert to String
+        let result = tool.call(json_args_string);
         assert_eq!(result, 10 + 200 + 3000); // Direct comparison
     }
 
@@ -262,12 +257,11 @@ mod tests {
         assert_eq!(success_status_arg.description, "Whether the operation was successful.");
         assert!(matches!(success_status_arg.arg_type, ArgumentType::Boolean));
 
-        let mut args = HashMap::new();
-        args.insert("input_id".to_string(), WrappedData::Number(WrappedInt::U32(123)));
-        args.insert("input_message".to_string(), WrappedData::Text("Hello Custom!".to_string()));
-        args.insert("success_status".to_string(), WrappedData::Boolean(true));
-
-        let result = tool.call(args);
+        let json_args_string = "{\
+        \"input_id\": 123,\
+        \"input_message\": \"Hello Custom!\", \
+        \"success_status\": true }".to_string(); // Convert to String
+        let result = tool.call(json_args_string);
         assert_eq!(result, MyCustomResult {
             id: 123,
             message: "Processed: Hello Custom!".to_string(),
