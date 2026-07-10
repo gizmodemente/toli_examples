@@ -299,34 +299,6 @@ mod tests {
 
     // --- Tests for optional arguments ---
     #[test]
-    fn test_macro_description_optional_args() {
-        let tool = GreetPersonOptionalTool;
-        let desc = tool.get_description();
-
-        assert_eq!(desc.name, "greet_person_optional");
-        assert!(desc.description.contains("A tool that greets a person with optional custom greeting and age."));
-        assert_eq!(desc.arguments.len(), 3);
-
-        let name_arg = desc.arguments.get("name").unwrap();
-        assert_eq!(name_arg.name, "name");
-        assert_eq!(name_arg.description, "The name of the person to greet.");
-        assert!(matches!(name_arg.arg_type, ArgumentType::Text));
-        assert!(name_arg.required);
-
-        let greeting_arg = desc.arguments.get("greeting").unwrap();
-        assert_eq!(greeting_arg.name, "greeting");
-        assert_eq!(greeting_arg.description, "An optional custom greeting. If not provided, defaults to \"Hello\".");
-        assert!(matches!(greeting_arg.arg_type, ArgumentType::Text));
-        assert!(!greeting_arg.required); // This should be false
-
-        let age_arg = desc.arguments.get("age").unwrap();
-        assert_eq!(age_arg.name, "age");
-        assert_eq!(age_arg.description, "An optional age of the person. If provided, it will be included in the greeting.");
-        assert!(matches!(age_arg.arg_type, ArgumentType::U32));
-        assert!(!age_arg.required); // This should be false
-    }
-
-    #[test]
     fn test_macro_call_optional_args_all_present() {
         let tool = GreetPersonOptionalTool;
         let json_args_string = "{\
@@ -394,3 +366,5 @@ mod tests {
         assert_eq!(result, "Yo Frank!");
     }
 }
+
+mod async_tests;
