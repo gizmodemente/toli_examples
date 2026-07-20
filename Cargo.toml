@@ -3,6 +3,7 @@ name = "toli_examples"
 version = "0.1.0"
 edition = "2021"
 
-[dev-dependencies]
-toli = "0.3.0"
+[dependencies]
+toli = "0.4.0"
 tokio = { version = "1", features = ["full"] }
+serde_json = "1.0"

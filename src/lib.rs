@@ -106,6 +106,46 @@ mod tests {
         }
     }
 
+    /// A tool that processes a list of integers.
+    ///
+    /// Parameters:
+    /// - numbers: A list of integer values.
+    #[tool]
+    fn process_numbers(numbers: Vec<i32>) -> i32 {
+        numbers.iter().sum()
+    }
+
+    /// A tool that concatenates a list of strings.
+    ///
+    /// Parameters:
+    /// - words: A list of strings to concatenate.
+    /// - separator: The string to use as a separator.
+    #[tool]
+    fn concatenate_strings(words: Vec<String>, separator: String) -> String {
+        words.join(&separator)
+    }
+
+    /// A tool that checks if any boolean in a list is true.
+    ///
+    /// Parameters:
+    /// - flags: A list of boolean flags.
+    #[tool]
+    fn check_any_true(flags: Vec<bool>) -> bool {
+        flags.iter().any(|&f| f)
+    }
+
+    /// A tool that calculates the average of a list of floating-point numbers.
+    ///
+    /// Parameters:
+    /// - values: A list of floating-point values.
+    #[tool]
+    fn calculate_average(values: Vec<f64>) -> f64 {
+        if values.is_empty() {
+            0.0
+        } else {
+            values.iter().sum::<f64>() / values.len() as f64
+        }
+    }
 
     #[test]
     fn test_macro_description_with_args() {
@@ -365,6 +405,118 @@ mod tests {
         let result = tool.call(json_args_string);
         assert_eq!(result, "Yo Frank!");
     }
+
+    // --- Tests for Vec<T> arguments ---
+    #[test]
+    fn test_macro_description_vec_i32() {
+        let tool = ProcessNumbersTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "process_numbers");
+        assert!(desc.description.contains("A tool that processes a list of integers."));
+        assert_eq!(desc.arguments.len(), 1);
+
+        let numbers_arg = desc.arguments.get("numbers").unwrap();
+        assert_eq!(numbers_arg.name, "numbers");
+        assert_eq!(numbers_arg.description, "A list of integer values.");
+        assert!(matches!(numbers_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::I32));
+        assert!(numbers_arg.required);
+    }
+
+    #[test]
+    fn test_macro_call_vec_i32() {
+        let tool = ProcessNumbersTool;
+        let json_args_string = "{\"numbers\": [1, 2, 3, 4, 5]}".to_string();
+        let result = tool.call(json_args_string);
+        assert_eq!(result, 15);
+    }
+
+    #[test]
+    fn test_macro_description_vec_string() {
+        let tool = ConcatenateStringsTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "concatenate_strings");
+        assert!(desc.description.contains("A tool that concatenates a list of strings."));
+        assert_eq!(desc.arguments.len(), 2);
+
+        let words_arg = desc.arguments.get("words").unwrap();
+        assert_eq!(words_arg.name, "words");
+        assert_eq!(words_arg.description, "A list of strings to concatenate.");
+        assert!(matches!(words_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Text));
+        assert!(words_arg.required);
+
+        let separator_arg = desc.arguments.get("separator").unwrap();
+        assert_eq!(separator_arg.name, "separator");
+        assert_eq!(separator_arg.description, "The string to use as a separator.");
+        assert!(matches!(separator_arg.arg_type, ArgumentType::Text));
+        assert!(separator_arg.required);
+    }
+
+    #[test]
+    fn test_macro_call_vec_string() {
+        let tool = ConcatenateStringsTool;
+        let json_args_string = "{\"words\": [\"hello\", \"world\"], \"separator\": \"-\"}".to_string();
+        let result = tool.call(json_args_string);
+        assert_eq!(result, "hello-world");
+    }
+
+    #[test]
+    fn test_macro_description_vec_bool() {
+        let tool = CheckAnyTrueTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "check_any_true");
+        assert!(desc.description.contains("A tool that checks if any boolean in a list is true."));
+        assert_eq!(desc.arguments.len(), 1);
+
+        let flags_arg = desc.arguments.get("flags").unwrap();
+        assert_eq!(flags_arg.name, "flags");
+        assert_eq!(flags_arg.description, "A list of boolean flags.");
+        assert!(matches!(flags_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Boolean));
+        assert!(flags_arg.required);
+    }
+
+    #[test]
+    fn test_macro_call_vec_bool() {
+        let tool = CheckAnyTrueTool;
+        let json_args_string = "{\"flags\": [true, false, true]}".to_string();
+        let result = tool.call(json_args_string);
+        assert_eq!(result, true);
+
+        let json_args_string_false = "{\"flags\": [false, false]}".to_string();
+        let result_false = tool.call(json_args_string_false);
+        assert_eq!(result_false, false);
+    }
+
+    #[test]
+    fn test_macro_description_vec_f64() {
+        let tool = CalculateAverageTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "calculate_average");
+        assert!(desc.description.contains("A tool that calculates the average of a list of floating-point numbers."));
+        assert_eq!(desc.arguments.len(), 1);
+
+        let values_arg = desc.arguments.get("values").unwrap();
+        assert_eq!(values_arg.name, "values");
+        assert_eq!(values_arg.description, "A list of floating-point values.");
+        assert!(matches!(values_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Float));
+        assert!(values_arg.required);
+    }
+
+    #[test]
+    fn test_macro_call_vec_f64() {
+        let tool = CalculateAverageTool;
+        let json_args_string = "{\"values\": [10.0, 20.0, 30.0]}".to_string();
+        let result = tool.call(json_args_string);
+        assert_eq!(result, 20.0);
+
+        let json_args_string_empty = "{\"values\": []}".to_string();
+        let result_empty = tool.call(json_args_string_empty);
+        assert_eq!(result_empty, 0.0);
+    }
 }
 
 mod async_tests;
+mod openai_tests;

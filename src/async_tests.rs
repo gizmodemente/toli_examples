@@ -72,6 +72,37 @@ pub async fn perform_complex_async_operation(
     }
 }
 
+/// An async tool that processes a list of integers.
+///
+/// Parameters:
+/// - numbers: A list of integer values.
+#[async_tool]
+pub async fn async_process_integers(numbers: Vec<i32>) -> i32 {
+    tokio::time::sleep(tokio::time::Duration::from_millis(10)).await; // Simulate work
+    numbers.iter().sum()
+}
+
+/// An async tool that concatenates a list of strings.
+///
+/// Parameters:
+/// - words: A list of strings to concatenate.
+/// - separator: The string to use as a separator.
+#[async_tool]
+pub async fn async_concatenate_strings(words: Vec<String>, separator: String) -> String {
+    tokio::time::sleep(tokio::time::Duration::from_millis(10)).await; // Simulate work
+    words.join(&separator)
+}
+
+/// An async tool that checks if all booleans in a list are true.
+///
+/// Parameters:
+/// - flags: A list of boolean flags.
+#[async_tool]
+pub async fn async_check_all_true(flags: Vec<bool>) -> bool {
+    tokio::time::sleep(tokio::time::Duration::from_millis(10)).await; // Simulate work
+    flags.iter().all(|&f| f)
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -163,5 +194,101 @@ mod tests {
             status: "failed".to_string(),
             processed_data_len: "another_data".len() * 2,
         });
+    }
+
+    // --- New tests for Vec<T> arguments with async_tool ---
+
+    #[tokio::test]
+    async fn test_async_macro_description_vec_i32() {
+        let tool = AsyncProcessIntegersTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "async_process_integers");
+        assert!(desc.description.contains("An async tool that processes a list of integers."));
+        assert_eq!(desc.arguments.len(), 1);
+
+        let numbers_arg = desc.arguments.get("numbers").unwrap();
+        assert_eq!(numbers_arg.name, "numbers");
+        assert_eq!(numbers_arg.description, "A list of integer values.");
+        assert!(matches!(numbers_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::I32));
+        assert!(numbers_arg.required);
+    }
+
+    #[tokio::test]
+    async fn test_async_macro_call_vec_i32() {
+        let tool = AsyncProcessIntegersTool;
+        let json_args_string = "{\"numbers\": [10, 20, 30]}".to_string();
+        let result = tool.call(json_args_string).await;
+        assert_eq!(result, 60);
+
+        let json_args_string_empty = "{\"numbers\": []}".to_string();
+        let result_empty = tool.call(json_args_string_empty).await;
+        assert_eq!(result_empty, 0);
+    }
+
+    #[tokio::test]
+    async fn test_async_macro_description_vec_string() {
+        let tool = AsyncConcatenateStringsTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "async_concatenate_strings");
+        assert!(desc.description.contains("An async tool that concatenates a list of strings."));
+        assert_eq!(desc.arguments.len(), 2);
+
+        let words_arg = desc.arguments.get("words").unwrap();
+        assert_eq!(words_arg.name, "words");
+        assert_eq!(words_arg.description, "A list of strings to concatenate.");
+        assert!(matches!(words_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Text));
+        assert!(words_arg.required);
+
+        let separator_arg = desc.arguments.get("separator").unwrap();
+        assert_eq!(separator_arg.name, "separator");
+        assert_eq!(separator_arg.description, "The string to use as a separator.");
+        assert!(matches!(separator_arg.arg_type, ArgumentType::Text));
+        assert!(separator_arg.required);
+    }
+
+    #[tokio::test]
+    async fn test_async_macro_call_vec_string() {
+        let tool = AsyncConcatenateStringsTool;
+        let json_args_string = r#"{"words": ["hello", "async", "world"], "separator": " "}"#.to_string();
+        let result = tool.call(json_args_string).await;
+        assert_eq!(result, "hello async world");
+
+        let json_args_string_empty = r#"{"words": [], "separator": "-"}"#.to_string();
+        let result_empty = tool.call(json_args_string_empty).await;
+        assert_eq!(result_empty, "");
+    }
+
+    #[tokio::test]
+    async fn test_async_macro_description_vec_bool() {
+        let tool = AsyncCheckAllTrueTool;
+        let desc = tool.get_description();
+
+        assert_eq!(desc.name, "async_check_all_true");
+        assert!(desc.description.contains("An async tool that checks if all booleans in a list are true."));
+        assert_eq!(desc.arguments.len(), 1);
+
+        let flags_arg = desc.arguments.get("flags").unwrap();
+        assert_eq!(flags_arg.name, "flags");
+        assert_eq!(flags_arg.description, "A list of boolean flags.");
+        assert!(matches!(flags_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Boolean));
+        assert!(flags_arg.required);
+    }
+
+    #[tokio::test]
+    async fn test_async_macro_call_vec_bool() {
+        let tool = AsyncCheckAllTrueTool;
+        let json_args_string_all_true = r#"{"flags": [true, true, true]}"#.to_string();
+        let result_all_true = tool.call(json_args_string_all_true).await;
+        assert_eq!(result_all_true, true);
+
+        let json_args_string_some_false = r#"{"flags": [true, false, true]}"#.to_string();
+        let result_some_false = tool.call(json_args_string_some_false).await;
+        assert_eq!(result_some_false, false);
+
+        let json_args_string_empty = r#"{"flags": []}"#.to_string();
+        let result_empty = tool.call(json_args_string_empty).await;
+        assert_eq!(result_empty, true); // All true for an empty list
     }
 }
