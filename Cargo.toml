@@ -4,6 +4,6 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-toli = "0.4.1"
+toli = "0.5.0"
 tokio = { version = "1", features = ["full"] }
 serde_json = "1.0"

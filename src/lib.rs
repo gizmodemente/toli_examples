@@ -1,6 +1,11 @@
 #[cfg(test)]
+mod async_tests;
+#[cfg(test)]
+mod openai_tests;
+
+#[cfg(test)]
 mod tests {
-    use toli::{tool, ArgumentType, IATool};
+    use toli::{tool, ArgumentType, IATool, ToolError};
 
     /// This is a test function.
     /// It takes a number and a text.
@@ -26,7 +31,10 @@ mod tests {
     /// - bool_val: A boolean value.
     #[tool]
     fn test_mixed_args(int_val: i64, float_val: f64, bool_val: bool, string_val: String) -> f64 {
-        (int_val as f64) + float_val + (if bool_val { 1.0 } else { 0.0 }) + (string_val.len() as f64)
+        (int_val as f64)
+            + float_val
+            + (if bool_val { 1.0 } else { 0.0 })
+            + (string_val.len() as f64)
     }
 
     /// Test function with various integer types.
@@ -69,7 +77,8 @@ mod tests {
 
     // --- New custom struct and tool ---
     #[derive(Debug, PartialEq)] // Derive PartialEq for assertions in tests
-    pub struct MyCustomResult { // Made public to avoid "can't leak private type" error
+    pub struct MyCustomResult {
+        // Made public to avoid "can't leak private type" error
         id: u32,
         message: String,
         is_success: bool,
@@ -82,7 +91,11 @@ mod tests {
     /// - input_message: A message to include in the result.
     /// - success_status: Whether the operation was successful.
     #[tool]
-    fn get_custom_result(input_id: u32, input_message: String, success_status: bool) -> MyCustomResult {
+    fn get_custom_result(
+        input_id: u32,
+        input_message: String,
+        success_status: bool,
+    ) -> MyCustomResult {
         MyCustomResult {
             id: input_id,
             message: format!("Processed: {}", input_message),
@@ -175,9 +188,20 @@ mod tests {
     fn test_macro_call_with_args() {
         let tool = TestFunctionWithArgsTool; // Updated struct name
         let json_args_string = "{\"num_arg\": 100, \
-        \"text_arg\": \"hello\" }".to_string();
-        let result = tool.call(json_args_string);
+        \"text_arg\": \"hello\" }"
+            .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Num: 100, Text: hello"); // Direct comparison
+    }
+
+    #[test]
+    fn test_macro_call_missing_required_arg() {
+        let tool = TestFunctionWithArgsTool;
+        let result = tool.call(r#"{"num_arg": 100}"#.to_string());
+        assert!(matches!(
+            result,
+            Err(ToolError::MissingArgument { name }) if name == "text_arg"
+        ));
     }
 
     #[test]
@@ -195,8 +219,8 @@ mod tests {
     fn test_macro_call_no_args() {
         let tool = TestFunctionNoArgsTool; // Updated struct name
         let json_args_string = "{}".to_string(); // Convert to String
-        let result = tool.call(json_args_string);
-        assert_eq!(result, true); // Direct comparison
+        let result = tool.call(json_args_string).unwrap();
+        assert!(result); // Direct comparison
     }
 
     #[test]
@@ -205,7 +229,9 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "test_mixed_args");
-        assert!(desc.description.contains("Function with mixed types and some missing arg descriptions."));
+        assert!(desc
+            .description
+            .contains("Function with mixed types and some missing arg descriptions."));
         assert_eq!(desc.arguments.len(), 4);
 
         let int_val = desc.arguments.get("int_val").unwrap();
@@ -233,8 +259,9 @@ mod tests {
          \"float_val\": 3.5,\
          \"bool_val\": true,\
          \"string_val\": \"test\"\
-         }".to_string();
-        let result = tool.call(json_args_string);
+         }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, 13.5); // Direct comparison
     }
 
@@ -244,7 +271,9 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "test_various_int_types");
-        assert!(desc.description.contains("Test function with various integer types."));
+        assert!(desc
+            .description
+            .contains("Test function with various integer types."));
         assert_eq!(desc.arguments.len(), 3);
 
         let small_signed = desc.arguments.get("small_signed").unwrap();
@@ -271,8 +300,9 @@ mod tests {
         let tool = TestVariousIntTypesTool; // Updated struct name
         let json_args_string = "{ \"small_signed\": 10,\
         \"medium_unsigned\": 200,\
-        \"large_signed\": 3000 }".to_string(); // Convert to String
-        let result = tool.call(json_args_string);
+        \"large_signed\": 3000 }"
+            .to_string(); // Convert to String
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, 10 + 200 + 3000); // Direct comparison
     }
 
@@ -283,13 +313,23 @@ mod tests {
 
         assert_eq!(desc.name, "test_function_with_ignorable_docs");
         // Check that ignorable sections are NOT in the description
-        assert!(desc.description.contains("This function has a main description, then some ignorable sections,"));
-        assert!(desc.description.contains("and then a parameter description."));
-        assert!(desc.description.contains("This is a continuation of the main description."));
+        assert!(desc
+            .description
+            .contains("This function has a main description, then some ignorable sections,"));
+        assert!(desc
+            .description
+            .contains("and then a parameter description."));
+        assert!(desc
+            .description
+            .contains("This is a continuation of the main description."));
         assert!(!desc.description.contains("# Examples"));
-        assert!(!desc.description.contains("let result = example_function(10);"));
+        assert!(!desc
+            .description
+            .contains("let result = example_function(10);"));
         assert!(!desc.description.contains("# Panics"));
-        assert!(!desc.description.contains("This function might panic if input is negative."));
+        assert!(!desc
+            .description
+            .contains("This function might panic if input is negative."));
         assert!(!desc.description.contains("# Errors"));
         assert!(!desc.description.contains("# Safety"));
 
@@ -307,7 +347,9 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "get_custom_result");
-        assert!(desc.description.contains("A tool that generates a custom result struct."));
+        assert!(desc
+            .description
+            .contains("A tool that generates a custom result struct."));
         assert_eq!(desc.arguments.len(), 3);
 
         let input_id_arg = desc.arguments.get("input_id").unwrap();
@@ -316,25 +358,35 @@ mod tests {
         assert!(input_id_arg.required);
 
         let input_message_arg = desc.arguments.get("input_message").unwrap();
-        assert_eq!(input_message_arg.description, "A message to include in the result.");
+        assert_eq!(
+            input_message_arg.description,
+            "A message to include in the result."
+        );
         assert!(matches!(input_message_arg.arg_type, ArgumentType::Text));
         assert!(input_message_arg.required);
 
         let success_status_arg = desc.arguments.get("success_status").unwrap();
-        assert_eq!(success_status_arg.description, "Whether the operation was successful.");
+        assert_eq!(
+            success_status_arg.description,
+            "Whether the operation was successful."
+        );
         assert!(matches!(success_status_arg.arg_type, ArgumentType::Boolean));
         assert!(success_status_arg.required);
 
         let json_args_string = "{\
         \"input_id\": 123,\
         \"input_message\": \"Hello Custom!\", \
-        \"success_status\": true }".to_string(); // Convert to String
-        let result = tool.call(json_args_string);
-        assert_eq!(result, MyCustomResult {
-            id: 123,
-            message: "Processed: Hello Custom!".to_string(),
-            is_success: true,
-        });
+        \"success_status\": true }"
+            .to_string(); // Convert to String
+        let result = tool.call(json_args_string).unwrap();
+        assert_eq!(
+            result,
+            MyCustomResult {
+                id: 123,
+                message: "Processed: Hello Custom!".to_string(),
+                is_success: true,
+            }
+        );
     }
 
     // --- Tests for optional arguments ---
@@ -345,8 +397,9 @@ mod tests {
             \"name\": \"Alice\",\
             \"greeting\": \"Hi\",\
             \"age\": 30\
-        }".to_string();
-        let result = tool.call(json_args_string);
+        }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Hi Alice, you are 30 years old!");
     }
 
@@ -356,8 +409,9 @@ mod tests {
         let json_args_string = "{\
             \"name\": \"Bob\",\
             \"age\": 25\
-        }".to_string();
-        let result = tool.call(json_args_string);
+        }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Hello Bob, you are 25 years old!");
     }
 
@@ -367,8 +421,9 @@ mod tests {
         let json_args_string = "{\
             \"name\": \"Charlie\",\
             \"greeting\": \"Greetings\"\
-        }".to_string();
-        let result = tool.call(json_args_string);
+        }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Greetings Charlie!");
     }
 
@@ -377,8 +432,9 @@ mod tests {
         let tool = GreetPersonOptionalTool;
         let json_args_string = "{\
             \"name\": \"David\"\
-        }".to_string();
-        let result = tool.call(json_args_string);
+        }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Hello David!");
     }
 
@@ -389,8 +445,9 @@ mod tests {
             \"name\": \"Eve\",\
             \"greeting\": null,\
             \"age\": 40\
-        }".to_string();
-        let result = tool.call(json_args_string);
+        }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Hello Eve, you are 40 years old!");
     }
 
@@ -401,8 +458,9 @@ mod tests {
             \"name\": \"Frank\",\
             \"greeting\": \"Yo\",\
             \"age\": null\
-        }".to_string();
-        let result = tool.call(json_args_string);
+        }"
+        .to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "Yo Frank!");
     }
 
@@ -413,13 +471,17 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "process_numbers");
-        assert!(desc.description.contains("A tool that processes a list of integers."));
+        assert!(desc
+            .description
+            .contains("A tool that processes a list of integers."));
         assert_eq!(desc.arguments.len(), 1);
 
         let numbers_arg = desc.arguments.get("numbers").unwrap();
         assert_eq!(numbers_arg.name, "numbers");
         assert_eq!(numbers_arg.description, "A list of integer values.");
-        assert!(matches!(numbers_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::I32));
+        assert!(
+            matches!(numbers_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::I32)
+        );
         assert!(numbers_arg.required);
     }
 
@@ -427,7 +489,7 @@ mod tests {
     fn test_macro_call_vec_i32() {
         let tool = ProcessNumbersTool;
         let json_args_string = "{\"numbers\": [1, 2, 3, 4, 5]}".to_string();
-        let result = tool.call(json_args_string);
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, 15);
     }
 
@@ -437,18 +499,25 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "concatenate_strings");
-        assert!(desc.description.contains("A tool that concatenates a list of strings."));
+        assert!(desc
+            .description
+            .contains("A tool that concatenates a list of strings."));
         assert_eq!(desc.arguments.len(), 2);
 
         let words_arg = desc.arguments.get("words").unwrap();
         assert_eq!(words_arg.name, "words");
         assert_eq!(words_arg.description, "A list of strings to concatenate.");
-        assert!(matches!(words_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Text));
+        assert!(
+            matches!(words_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Text)
+        );
         assert!(words_arg.required);
 
         let separator_arg = desc.arguments.get("separator").unwrap();
         assert_eq!(separator_arg.name, "separator");
-        assert_eq!(separator_arg.description, "The string to use as a separator.");
+        assert_eq!(
+            separator_arg.description,
+            "The string to use as a separator."
+        );
         assert!(matches!(separator_arg.arg_type, ArgumentType::Text));
         assert!(separator_arg.required);
     }
@@ -456,8 +525,9 @@ mod tests {
     #[test]
     fn test_macro_call_vec_string() {
         let tool = ConcatenateStringsTool;
-        let json_args_string = "{\"words\": [\"hello\", \"world\"], \"separator\": \"-\"}".to_string();
-        let result = tool.call(json_args_string);
+        let json_args_string =
+            "{\"words\": [\"hello\", \"world\"], \"separator\": \"-\"}".to_string();
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, "hello-world");
     }
 
@@ -467,13 +537,17 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "check_any_true");
-        assert!(desc.description.contains("A tool that checks if any boolean in a list is true."));
+        assert!(desc
+            .description
+            .contains("A tool that checks if any boolean in a list is true."));
         assert_eq!(desc.arguments.len(), 1);
 
         let flags_arg = desc.arguments.get("flags").unwrap();
         assert_eq!(flags_arg.name, "flags");
         assert_eq!(flags_arg.description, "A list of boolean flags.");
-        assert!(matches!(flags_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Boolean));
+        assert!(
+            matches!(flags_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Boolean)
+        );
         assert!(flags_arg.required);
     }
 
@@ -481,12 +555,12 @@ mod tests {
     fn test_macro_call_vec_bool() {
         let tool = CheckAnyTrueTool;
         let json_args_string = "{\"flags\": [true, false, true]}".to_string();
-        let result = tool.call(json_args_string);
-        assert_eq!(result, true);
+        let result = tool.call(json_args_string).unwrap();
+        assert!(result);
 
         let json_args_string_false = "{\"flags\": [false, false]}".to_string();
-        let result_false = tool.call(json_args_string_false);
-        assert_eq!(result_false, false);
+        let result_false = tool.call(json_args_string_false).unwrap();
+        assert!(!result_false);
     }
 
     #[test]
@@ -495,13 +569,17 @@ mod tests {
         let desc = tool.get_description();
 
         assert_eq!(desc.name, "calculate_average");
-        assert!(desc.description.contains("A tool that calculates the average of a list of floating-point numbers."));
+        assert!(desc
+            .description
+            .contains("A tool that calculates the average of a list of floating-point numbers."));
         assert_eq!(desc.arguments.len(), 1);
 
         let values_arg = desc.arguments.get("values").unwrap();
         assert_eq!(values_arg.name, "values");
         assert_eq!(values_arg.description, "A list of floating-point values.");
-        assert!(matches!(values_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Float));
+        assert!(
+            matches!(values_arg.arg_type, ArgumentType::Vec(ref box_type) if **box_type == ArgumentType::Float)
+        );
         assert!(values_arg.required);
     }
 
@@ -509,14 +587,11 @@ mod tests {
     fn test_macro_call_vec_f64() {
         let tool = CalculateAverageTool;
         let json_args_string = "{\"values\": [10.0, 20.0, 30.0]}".to_string();
-        let result = tool.call(json_args_string);
+        let result = tool.call(json_args_string).unwrap();
         assert_eq!(result, 20.0);
 
         let json_args_string_empty = "{\"values\": []}".to_string();
-        let result_empty = tool.call(json_args_string_empty);
+        let result_empty = tool.call(json_args_string_empty).unwrap();
         assert_eq!(result_empty, 0.0);
     }
 }
-
-mod async_tests;
-mod openai_tests;
